@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mes meilleurs plats</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#faf6f0;--card:#fff;--tx:#2a2118;--mut:#8a7b6b;--ac:#c2410c;--ac2:#fde7d6;--bd:#eadfd1}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#17130f;--card:#241e18;--tx:#f3ebe1;--mut:#a39482;--ac:#fb923c;--ac2:#3a2616;--bd:#3a3128}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding-bottom:84px}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 8px}
+h1{font-size:22px;margin:0}
+select,input,textarea,button{font:inherit;color:inherit}
+select{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:6px 10px}
+main{padding:8px 16px;max-width:560px;margin:0 auto}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:10px}
+.rk{width:30px;text-align:center;font-weight:700;font-size:18px;color:var(--ac)}
+.th{width:56px;height:56px;border-radius:10px;background:var(--ac2);object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px}
+.in{flex:1;min-width:0}.in b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in small{color:var(--mut)}
+.mv{display:flex;flex-direction:column;gap:4px}
+.mv button{border:0;background:var(--ac2);border-radius:8px;width:34px;height:26px;color:var(--ac)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;border:0;background:none;padding:10px 0 8px;color:var(--mut);font-size:12px}
+nav button span{display:block;font-size:22px}
+nav button.on{color:var(--ac);font-weight:600}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+input[type=text],input[type=date],textarea{width:100%;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px}
+textarea{min-height:110px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;background:var(--ac);color:#fff;font-weight:600;margin-top:16px}
+.btn.s{background:var(--ac2);color:var(--ac)}
+.pv{width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:8px}
+.vs{display:grid;gap:12px}
+.vc{background:var(--card);border:2px solid var(--bd);border-radius:16px;padding:10px;text-align:center;width:100%}
+.vc:active{border-color:var(--ac)}
+.vc img,.vc .ph{width:100%;height:150px;object-fit:cover;border-radius:10px;background:var(--ac2);display:flex;align-items:center;justify-content:center;font-size:48px}
+.vc b{display:block;margin-top:6px;font-size:18px}
+.mid{text-align:center;color:var(--mut);font-weight:700}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.bar{height:6px;background:var(--bd);border-radius:3px;overflow:hidden;margin:6px 0 14px}.bar i{display:block;height:100%;background:var(--ac)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header><h1>🍽️ Mes meilleurs plats</h1><select id="yr"></select></header>
+<main id="app"></main>
+<div id="toast"></div>
+<nav>
+<button data-v="list"><span>🏆</span>Classement</button>
+<button data-v="form"><span>➕</span>Ajouter</button>
+<button data-v="battle"><span>⚔️</span>Tout classer</button>
+</nav>
+<script>
+const KEY='plats-v1';
+let S={dishes:[]},view='list',year=String(new Date().getFullYear()),editId=null,draftPhoto='',confirmDel=false,B=null;
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+const $=s=>document.querySelector(s);
+const esc=t=>String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Stockage plein ou indisponible')}}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+const yOf=d=>(d.date||'').slice(0,4);
+const ofYear=()=>S.dishes.filter(d=>yOf(d)===year);
+const fmt=d=>d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'';
+function years(){const s=new Set(S.dishes.map(yOf).filter(Boolean));s.add(String(new Date().getFullYear()));return [...s].sort().reverse()}
+function setYears(){const y=$('#yr');y.innerHTML=years().map(v=>`<option ${v===year?'selected':''}>${v}</option>`).join('')}
+$('#yr').onchange=e=>{year=e.target.value;B=null;render()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;if(view==='form'){editId=null;draftPhoto='';confirmDel=false}render()});
+function thumb(d){return d.photo?`<img class="th" src="${d.photo}" alt="">`:`<div class="th">🍲</div>`}
+function render(){
+ setYears();
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view||(view==='detail'&&b.dataset.v==='form')));
+ ({list:rList,form:rForm,battle:rBattle})[view==='detail'?'form':view]();
+}
+function rList(){
+ const L=ofYear();
+ if(!L.length){$('#app').innerHTML=`<div class="empty">Aucun plat pour ${year}.<br>Ajoutez-en avec l'onglet ➕.</div>`;return}
+ $('#app').innerHTML=L.map((d,i)=>`<div class="row" data-id="${d.id}">
+ <div class="rk">${['🥇','🥈','🥉'][i]||i+1}</div>${thumb(d)}
+ <div class="in"><b>${esc(d.name)}</b><small>${fmt(d.date)}</small></div>
+ <div class="mv"><button data-m="-1" ${i==0?'disabled':''}>▲</button><button data-m="1" ${i==L.length-1?'disabled':''}>▼</button></div></div>`).join('');
+ document.querySelectorAll('.row').forEach(r=>r.onclick=e=>{
+  const id=r.dataset.id,m=e.target.dataset.m;
+  if(m){move(id,+m)}else{editId=id;draftPhoto=S.dishes.find(d=>d.id===id).photo||'';confirmDel=false;view='detail';render()}
+ });
+}
+function move(id,dir){
+ const L=ofYear(),i=L.findIndex(d=>d.id===id),o=L[i+dir];if(!o)return;
+ const a=S.dishes.indexOf(L[i]),b=S.dishes.indexOf(o);
+ [S.dishes[a],S.dishes[b]]=[S.dishes[b],S.dishes[a]];save();render();
+}
+function rForm(){
+ const d=editId?S.dishes.find(x=>x.id===editId):{};
+ $('#app').innerHTML=`<h2>${editId?'Modifier le plat':'Nouveau plat'}</h2>
+ <label>Nom</label><input type="text" id="fn" value="${esc(d.name)}" placeholder="Ex : Risotto aux cèpes">
+ <label>Date</label><input type="date" id="fd" value="${d.date||new Date().toISOString().slice(0,10)}">
+ <label>Photo</label><input type="file" id="ff" accept="image/*"><div id="pv">${draftPhoto?`<img class="pv" src="${draftPhoto}" alt="">`:''}</div>
+ <label>Recette</label><textarea id="fr" placeholder="Ingrédients, étapes…">${esc(d.recipe)}</textarea>
+ <label>Notes</label><input type="text" id="fo" value="${esc(d.notes)}" placeholder="Où, avec qui, souvenir…">
+ <button class="btn" id="sv">Enregistrer</button>
+ ${editId?`<button class="btn s" id="dl">${confirmDel?'Appuyez encore pour confirmer':'Supprimer'}</button>`:''}`;
+ $('#ff').onchange=e=>{const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+   const k=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');
+   c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+   draftPhoto=c.toDataURL('image/jpeg',.7);$('#pv').innerHTML=`<img class="pv" src="${draftPhoto}" alt="">`};im.src=r.result};r.readAsDataURL(f)};
+ $('#sv').onclick=()=>{
+  const name=$('#fn').value.trim();if(!name){toast('Donnez un nom au plat');return}
+  const o={name,date:$('#fd').value,photo:draftPhoto,recipe:$('#fr').value,notes:$('#fo').value};
+  if(editId)Object.assign(S.dishes.find(x=>x.id===editId),o);else S.dishes.push({id:Date.now().toString(36),...o});
+  save();year=yOf(o)||year;editId=null;view='list';B=null;render();toast('Enregistré ✓');
+ };
+ if(editId)$('#dl').onclick=()=>{
+  if(!confirmDel){confirmDel=true;rForm();return}
+  S.dishes=S.dishes.filter(x=>x.id!==editId);save();editId=null;view='list';B=null;render();
+ };
+}
+function startBattle(){
+ const L=ofYear(),p=[];
+ for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)p.push(Math.random()<.5?[L[i].id,L[j].id]:[L[j].id,L[i].id]);
+ for(let i=p.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
+ B={p,i:0};
+}
+function pick(w,l){
+ const a=S.dishes.findIndex(d=>d.id===w),b=S.dishes.findIndex(d=>d.id===l);
+ const L=ofYear(),iw=L.findIndex(d=>d.id===w),il=L.findIndex(d=>d.id===l);
+ if(iw>il){ // le gagnant passe juste au-dessus du perdant
+  const [x]=S.dishes.splice(a,1);const nb=S.dishes.findIndex(d=>d.id===l);S.dishes.splice(nb,0,x);save();
+ }
+ B.i++;rBattle();
+}
+function rBattle(){
+ const L=ofYear();
+ if(L.length<2){$('#app').innerHTML=`<div class="empty">Il faut au moins 2 plats en ${year} pour lancer les duels.</div>`;return}
+ if(!B)startBattle();
+ if(B.i>=B.p.length){$('#app').innerHTML=`<div class="empty">🎉 Tous les duels sont terminés !<button class="btn" id="g">Voir le classement</button><button class="btn s" id="r">Recommencer</button></div>`;
+  $('#g').onclick=()=>{view='list';B=null;render()};$('#r').onclick=()=>{B=null;rBattle()};return}
+ const [a,b]=B.p[B.i].map(id=>S.dishes.find(d=>d.id===id));
+ const card=(d,o)=>`<button class="vc" data-w="${d.id}" data-l="${o.id}">${d.photo?`<img src="${d.photo}" alt="">`:`<div class="ph">🍲</div>`}<b>${esc(d.name)}</b></button>`;
+ $('#app').innerHTML=`<small>Duel ${B.i+1} / ${B.p.length} — touchez le meilleur plat</small>
+ <div class="bar"><i style="width:${B.i/B.p.length*100}%"></i></div>
+ <div class="vs">${card(a,b)}<div class="mid">VS</div>${card(b,a)}</div>
+ <button class="btn s" id="sk">Passer</button>`;
+ document.querySelectorAll('.vc').forEach(c=>c.onclick=()=>pick(c.dataset.w,c.dataset.l));
+ $('#sk').onclick=()=>{B.i++;rBattle()};
+}
+render();
+</script>
+</body>
+</html>
